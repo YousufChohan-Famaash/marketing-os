@@ -81,12 +81,28 @@ const DIRECTORY_SOURCES = /^(avvo|justia|findlaw|yelp|superlawyers|lawyers|marti
 const AI_HOSTS = /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|copilot\.microsoft\.com|gemini\.google\.com|claude\.ai|meta\.ai|grok\.com|chat\.deepseek\.com|chat\.mistral\.ai|you\.com)$/i;
 const AI_TAGS = /^(chatgpt\.com|chat\.openai\.com|perplexity\.ai|copilot\.microsoft\.com|gemini\.google\.com|claude\.ai|meta\.ai|grok\.com|chat\.deepseek\.com|chat\.mistral\.ai|you\.com|chatgpt|openai|perplexity|copilot|gemini|claude|meta_ai|grok|deepseek|mistral)$/i;
 
+// An Android app that opened the page sends itself as the referrer, android-app://<package>/ (Chrome's custom tabs and
+// app webviews do this). Without these, a visit from the Google app's search or Discover read as a plain referral and
+// kept the site number on the phone (Faisal, Nov 30). Each app counts as its website does above: the Google app and
+// Maps as Google, Gemini and the other AI apps as AI search, the social apps as social; Gmail is an email.
+const APP_SOURCES: ReadonlyArray<readonly [RegExp, DniSource]> = [
+  [/^(com\.google\.android\.apps\.bard|com\.openai\.chatgpt|ai\.perplexity\.app\.android|com\.anthropic\.claude|com\.microsoft\.copilot)$/, 'ai_search'],
+  [/^com\.google\.android\.gm$/, 'email'],
+  [/^com\.google\.android\.(googlequicksearchbox|apps\.searchlite|apps\.maps)$/, 'google_organic'],
+  [/^com\.microsoft\.bing$/, 'organic_search'],
+  [/^(com\.facebook\.(katana|lite|orca)|com\.instagram\.android|com\.twitter\.android|com\.linkedin\.android|com\.zhiliaoapp\.musically|com\.reddit\.frontpage|com\.google\.android\.youtube)$/, 'social'],
+];
+
 const digitsOf = (s: string | null | undefined): string => (s ?? '').replace(/\D/g, '');
 /** The last ten digits: the national number, without a country code. */
 const national = (s: string | null | undefined): string => digitsOf(s).slice(-10);
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
+}
+/** The Android app's package when an app opened the page ("android-app://com.google.android.gm/"), else ''. */
+function appOf(url: string): string {
+  try { const u = new URL(url); return u.protocol === 'android-app:' ? u.hostname.toLowerCase() : ''; } catch { return ''; }
 }
 /** The referrer is the site itself (internal navigation), with or without www. */
 function sameSite(refHost: string, host: string): boolean {
@@ -123,6 +139,8 @@ export function classifyVisit(loc: { search: string; hostname: string }, referre
     if (paid) return 'other';
     return 'other';
   }
+  const app = appOf(referrer);
+  if (app) return APP_SOURCES.find(([re]) => re.test(app))?.[1] ?? 'referral';
   const ref = hostOf(referrer);
   if (!ref || sameSite(ref, loc.hostname)) return 'direct';
   if (AI_HOSTS.test(ref)) return 'ai_search'; // before the Google host rule: gemini.google.com is AI search (guide §2.3)
