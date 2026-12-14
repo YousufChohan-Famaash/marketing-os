@@ -8,8 +8,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const daysIn = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
 
 interface CalendarGridProps {
-  /** Selected date `YYYY-MM-DD`. */
+  /** Selected date `YYYY-MM-DD`, or '' when nothing is picked yet (no day is marked). */
   selectedISO: string;
+  /** The month to open on when nothing is picked yet, `YYYY-MM-DD`. */
+  viewISO?: string;
   /** Today `YYYY-MM-DD` (for the today ring). */
   todayISO: string;
   /** Selectable bounds (inclusive), `YYYY-MM-DD`. */
@@ -28,6 +30,7 @@ interface CalendarGridProps {
  */
 export function CalendarGrid({
   selectedISO,
+  viewISO,
   todayISO,
   minISO,
   maxISO,
@@ -46,7 +49,7 @@ export function CalendarGrid({
   const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(bcp, { weekday: 'short' }).format(new Date(2000, 0, 2 + i)),
   );
-  const [selY, selM] = selectedISO.split('-').map(Number);
+  const [selY, selM] = (selectedISO || viewISO || todayISO).split('-').map(Number);
   const [view, setView] = useState({ y: selY, m: selM - 1 });
   // Jump picker: closed → choose a year → choose a month → back to the grid.
   const [jump, setJump] = useState<'none' | 'year' | 'month'>('none');

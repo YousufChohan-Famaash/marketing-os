@@ -69,6 +69,14 @@ export function CalendarPicker({ mode = 'recent', onSubmit, onCancel }: Calendar
   const [dayIdx, setDayIdx] = useState(today.getDate() - 1);
   // Collapsed by default — only the typed date line shows until the user opens it.
   const [showPicker, setShowPicker] = useState(false);
+  // A birth date starts empty. The picker still opens about 30 years back to save scrolling, but nothing is filled in,
+  // and OK waits until the caller types or picks a date (Hassan, Dec 15: the box showed today's date 30 years ago,
+  // and OK on it sent a date the caller never gave). The other modes start on today, as before.
+  const startsChosen = mode !== 'birthday';
+  const [chosen, setChosen] = useState(startsChosen);
+  // What the box holds while it isn't a usable date yet (part typed, or a year still being typed), so React shows it
+  // as it is instead of putting the last good date back under the caller's fingers.
+  const [typed, setTyped] = useState('');
 
   const year = years[yearIdx];
   const dayCount = daysIn(year, monthIdx);
@@ -85,28 +93,36 @@ export function CalendarPicker({ mode = 'recent', onSubmit, onCancel }: Calendar
   const maxDate = isFutureMode ? `${years[years.length - 1]}-12-31` : todayISO;
   const blocked = isFutureMode ? isoValue < todayISO : isoValue > todayISO;
 
-  const setFromIso = (iso: string) => {
+  /** Moves the picker to an ISO date; false when it isn't a date in the allowed years. */
+  const setFromIso = (iso: string): boolean => {
     const [y, m, d] = iso.split('-').map(Number);
-    if (!y || !m || !d) return;
+    if (!y || !m || !d) return false;
     const yi = years.indexOf(y);
-    if (yi === -1) return; // outside the allowed range
+    if (yi === -1) return false; // outside the allowed range
     setYearIdx(yi);
     setMonthIdx(m - 1);
     setDayIdx(Math.min(d, daysIn(y, m - 1)) - 1);
+    return true;
   };
 
   const onTyped = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.value) setFromIso(e.target.value);
+    const v = e.target.value;
+    setTyped(v);
+    // A year typed digit by digit passes through 0001, 0019 and 0199, which are outside the picker's years: the box
+    // keeps them and OK waits until the date is whole and in range. An emptied box waits too.
+    setChosen(!!v && setFromIso(v));
   };
 
   const reset = () => {
     setYearIdx(Math.max(0, years.indexOf(defaultYear)));
     setMonthIdx(today.getMonth());
     setDayIdx(today.getDate() - 1);
+    setTyped('');
+    setChosen(startsChosen);
   };
 
   const submit = () => {
-    if (blocked) return;
+    if (blocked || !chosen) return;
     const [y, m, d] = isoValue.split('-').map(Number);
     const label = new Date(y, m - 1, d).toLocaleDateString(bcp, {
       month: 'short',
@@ -132,7 +148,7 @@ export function CalendarPicker({ mode = 'recent', onSubmit, onCancel }: Calendar
       <button
         type="button"
         onClick={submit}
-        disabled={blocked}
+        disabled={blocked || !chosen}
         className="rounded-pill bg-famaash px-5 py-2 text-[12px] font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
       >
         {t('OK')}
@@ -152,7 +168,7 @@ export function CalendarPicker({ mode = 'recent', onSubmit, onCancel }: Calendar
         <input
           id="cal-typed"
           type="date"
-          value={isoValue}
+          value={chosen ? isoValue : typed}
           min={minDate}
           max={maxDate}
           onChange={onTyped}
@@ -185,24 +201,26 @@ export function CalendarPicker({ mode = 'recent', onSubmit, onCancel }: Calendar
               aria-hidden="true"
             />
             <div className="relative flex items-stretch">
-              <WheelColumn items={MONTHS} index={monthIdx} onChange={setMonthIdx} ariaLabel={t('Month')} />
+              {/* A wheel only reports a scroll or a tap by the caller, never its starting place. */}
+              <WheelColumn items={MONTHS} index={monthIdx} onChange={(i) => { setMonthIdx(i); setChosen(true); }} ariaLabel={t('Month')} />
               <WheelColumn
                 items={days}
                 index={Math.min(dayIdx, dayCount - 1)}
-                onChange={setDayIdx}
+                onChange={(i) => { setDayIdx(i); setChosen(true); }}
                 ariaLabel={t('Day')}
               />
-              <WheelColumn items={years.map(String)} index={yearIdx} onChange={setYearIdx} ariaLabel={t('Year')} />
+              <WheelColumn items={years.map(String)} index={yearIdx} onChange={(i) => { setYearIdx(i); setChosen(true); }} ariaLabel={t('Year')} />
             </div>
           </div>
         ) : (
           <CalendarGrid
-            selectedISO={isoValue}
+            selectedISO={chosen ? isoValue : ''}
+            viewISO={isoValue}
             todayISO={todayISO}
             minISO={minDate}
             maxISO={maxDate}
             years={years}
-            onPick={setFromIso}
+            onPick={(iso) => { if (setFromIso(iso)) setChosen(true); }}
           />
         ))}
 
