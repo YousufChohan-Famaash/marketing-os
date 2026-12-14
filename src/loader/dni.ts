@@ -65,6 +65,16 @@ export function swapAllowed(explicitApiBase: string | null | undefined): boolean
   if (!explicitApiBase) return false;
   try { return TEST_APIS.test(new URL(explicitApiBase).hostname); } catch { return false; }
 }
+/**
+ * Search engine and SEO crawlers see the page as printed: no swap, so the number they index matches the page's own
+ * markup and its structured data (Vijay, Dec 15). Without this a crawler counts as a direct visitor and indexes the
+ * direct-visit number (or the after-hours number at night). Named crawlers only: a phone brand like CUBOT must not
+ * match, so there is no bare "bot".
+ */
+const CRAWLER_UA = /(googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|storebot-google|apis-google|feedfetcher-google|bingbot|bingpreview|msnbot|adidxbot|duckduckbot|slurp|baiduspider|yandex(bot|images|mobilebot)|applebot|facebookexternalhit|twitterbot|linkedinbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|perplexitybot|claudebot|claude-searchbot|ccbot|amazonbot|screaming frog|chrome-lighthouse|crawler|spider)/i;
+export function isCrawler(ua: string | null | undefined): boolean {
+  return !!ua && CRAWLER_UA.test(ua);
+}
 const DONE_ATTR = 'data-dni-done';
 const CACHE_PREFIX = 'famaash_dni_';
 const CACHE_TTL_MS = 10 * 60_000;
@@ -322,7 +332,8 @@ export interface Dni {
  * cache now, from /config when it lands. Exposed as `window.FamaashDNI`.
  */
 export function initDni(firmId: string, explicitApiBase?: string | null): Dni {
-  const swapOn = swapAllowed(explicitApiBase);
+  // A crawler gets the printed page: the swap stays off for it, the same as a firm with the changer switched off.
+  const swapOn = swapAllowed(explicitApiBase) && !isCrawler(typeof navigator !== 'undefined' ? navigator.userAgent : '');
   const params = new URLSearchParams(location.search);
   const test = params.get(TEST_PARAM);
   const visit = classifyVisit(location, document.referrer);
