@@ -1364,6 +1364,9 @@ function loadHostFont(family: string): void {
     // Durable visitor id (first-party) → the widget sends it on POST /token so a
     // refresh resumes instead of minting a phantom chat (phantom-chats guide §2).
     const vidParam = `&vid=${encodeURIComponent(famaashVisitorId())}`;
+    // The page the visitor is on → the widget sends it as consent.pageUrl with
+    // each consent answer (consent-no-page-demo-frontend-guide.md §2).
+    const pageParam = `&page=${encodeURIComponent(window.location.href.slice(0, 2048))}`;
     // Forward the embed's backend selection into the iframe. Without this the
     // iframe (which does /token + messages + LiveKit) ignores `data-api-base` and
     // falls back to the bundle's baked-in default, so a prod embed would still
@@ -1371,7 +1374,7 @@ function loadHostFont(family: string): void {
     const apiBaseParam = `&api_base=${encodeURIComponent(apiBase)}`;
     // Visitor UI language for the widget chrome (Spanish for a Spanish page).
     const uiLangParam = uiLang ? `&ui_lang=${encodeURIComponent(uiLang)}` : '';
-    el.src = `${widgetOrigin}/embed.html?firm_id=${encodeURIComponent(firmId)}${themeParam}${viewParam}${cineParam}${mediaParam}${ctxParam}${attrParam}${vidParam}${apiBaseParam}${uiLangParam}`;
+    el.src = `${widgetOrigin}/embed.html?firm_id=${encodeURIComponent(firmId)}${themeParam}${viewParam}${cineParam}${mediaParam}${ctxParam}${attrParam}${vidParam}${pageParam}${apiBaseParam}${uiLangParam}`;
     positionEl(el);
     document.body.appendChild(el);
     iframe = el;

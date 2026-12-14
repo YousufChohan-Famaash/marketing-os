@@ -15,7 +15,7 @@ import type {
   UploadedFile,
   WidgetBootConfig,
 } from '../types/domain';
-import { getApiBase, getVisitorId, getAttribution } from '../config/env';
+import { getApiBase, getVisitorId, getAttribution, getHostPageUrl } from '../config/env';
 
 // ─────────────────────────────────────────────────────────────────────
 // Response DTOs (exactly what the backend returns)
@@ -222,6 +222,7 @@ export function placeCallNow(args: {
         agreed: true,
         copyVersion: args.copyVersion ?? 'v1',
         text: args.consentText,
+        pageUrl: getHostPageUrl(),
       },
       ga_client_id: getAttribution()?.ga_client_id,
       fl_src: getAttribution()?.fl_src,
@@ -313,6 +314,7 @@ export function connectText(args: {
         agreed: args.agreed ?? true,
         copyVersion: args.copyVersion ?? 'tcpa-v1',
         text: args.consentText,
+        pageUrl: getHostPageUrl(),
       },
     }),
   });
@@ -373,7 +375,7 @@ export function submitWebForm(args: {
       injurySeverity: args.injurySeverity,
       incidentTiming: args.incidentTiming,
       description: args.description,
-      consent: { agreed: true, text: args.consentText, copyVersion: args.copyVersion ?? 'web_form_v1' },
+      consent: { agreed: true, text: args.consentText, copyVersion: args.copyVersion ?? 'web_form_v1', pageUrl: getHostPageUrl() },
       website: args.website ?? '',
       utm: args.utm,
       // Dropped by the backend until it stores it (t102131 GA4 retainer_signed).
@@ -455,7 +457,7 @@ export function scheduleCallback(args: {
       email: args.email,
       slotStart: args.slotStart,
       timezone: args.timezone,
-      consent: { agreed: true, copyVersion: args.copyVersion ?? 'v1', text: args.consentText },
+      consent: { agreed: true, copyVersion: args.copyVersion ?? 'v1', text: args.consentText, pageUrl: getHostPageUrl() },
       ga_client_id: getAttribution()?.ga_client_id,
       fl_src: getAttribution()?.fl_src,
       gclid: getAttribution()?.gclid,

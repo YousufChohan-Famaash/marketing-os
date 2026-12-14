@@ -154,6 +154,17 @@ export function getVisitorId(): string | null {
 }
 
 /**
+ * The host page the visitor is on, passed in by the loader as `?page=` (the
+ * sandboxed iframe can't read the host's URL). Sent as `consent.pageUrl` with
+ * every consent answer, so the record shows where it was given
+ * (consent-no-page-demo-frontend-guide.md §2). Never the iframe's own URL.
+ */
+export function getHostPageUrl(): string | undefined {
+  const v = queryParam('page');
+  return v && v.trim() ? v.slice(0, 2048) : undefined;
+}
+
+/**
  * Whether to persist the conversation id + resume on reopen. ON by default so a
  * visitor who closes the tab and returns continues the same chat (session-
  * persistence guide). Force a fresh conversation for testing with `?persist=0`
